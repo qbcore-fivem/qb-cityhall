@@ -16,9 +16,17 @@ exports('AddCityJob', AddCityJob)
 
 -- Functions
 
+local function getNearbyCityhall(src)
+    local pedCoords = GetEntityCoords(GetPlayerPed(src))
+    for _, hall in pairs(Config.Cityhalls) do
+        if #(pedCoords - hall.coords) < 20.0 then return hall end
+    end
+end
+
 local function giveStarterItems()
     local Player = exports['qb-core']:GetPlayer(source)
-    if not Player then return end
+    if not Player or Player.PlayerData.metadata['starteritems'] then return end
+    Player.SetMetaData('starteritems', true)
     for _, v in pairs(QBCore.Shared.StarterItems) do
         local info = {}
         if v.item == 'id_card' then
@@ -46,7 +54,7 @@ end)
 
 QBCore.Functions.CreateCallback('qb-cityhall:server:getIdentityData', function(source, cb, hallId)
     local Player = exports['qb-core']:GetPlayer(source)
-    if not Player then return cb({}) end
+    if not Player or not Config.Cityhalls[hallId] then return cb({}) end
 
     local licensesMeta = Player.PlayerData.metadata['licences']
     local availableLicenses = {}
@@ -62,11 +70,14 @@ end)
 
 -- Events
 
-RegisterNetEvent('qb-cityhall:server:requestId', function(item, hall)
+RegisterNetEvent('qb-cityhall:server:requestId', function(item)
     local src = source
     local Player = exports['qb-core']:GetPlayer(src)
     if not Player then return end
-    local itemInfo = Config.Cityhalls[hall].licenses[item]
+    local hall = getNearbyCityhall(src)
+    if not hall then return TriggerClientEvent('QBCore:Notify', src, Lang:t('error.not_in_range'), 'error') end
+    local itemInfo = hall.licenses[item]
+    if not itemInfo or (itemInfo.metadata and not Player.PlayerData.metadata['licences'][itemInfo.metadata]) then return end
     if not Player.RemoveMoney('cash', itemInfo.cost, 'cityhall id') then return TriggerClientEvent('QBCore:Notify', src, ('You don\'t have enough money on you, you need %s cash'):format(itemInfo.cost), 'error') end
     local info = {}
     if item == 'id_card' then
@@ -114,18 +125,16 @@ RegisterNetEvent('qb-cityhall:server:sendDriverTest', function(instructors)
     TriggerClientEvent('QBCore:Notify', src, 'An email has been sent to driving schools, and you will be contacted automatically', 'success', 5000)
 end)
 
-RegisterNetEvent('qb-cityhall:server:ApplyJob', function(job, cityhallCoords)
+RegisterNetEvent('qb-cityhall:server:ApplyJob', function(job)
     local src = source
     local Player = exports['qb-core']:GetPlayer(src)
     if not Player then return end
-    local ped = GetPlayerPed(src)
-    local pedCoords = GetEntityCoords(ped)
 
     local data = {
         ['src'] = src,
         ['job'] = job
     }
-    if #(pedCoords - cityhallCoords) >= 20.0 or not availableJobs[job] then
+    if not getNearbyCityhall(src) or not availableJobs[job] then
         return false
     end
     local JobInfo = QBCore.Shared.Jobs[job]
