@@ -320,7 +320,7 @@ RegisterNetEvent('qb-cityhall:client:requestId', function(data)
     if inRangeCityhall then
         local license = Config.Cityhalls[closestCityhall].licenses[data.type]
         if license and data.cost == license.cost then
-            TriggerServerEvent('qb-cityhall:server:requestId', data.type, closestCityhall)
+            TriggerServerEvent('qb-cityhall:server:requestId', data.type)
             QBCore.Functions.Notify(('You have received your %s for $%s'):format(license.label, data.cost), 'success', 3500)
         else
             QBCore.Functions.Notify(Lang:t('error.not_in_range'), 'error')
@@ -332,7 +332,7 @@ end)
 
 RegisterNetEvent('qb-cityhall:client:applyJob', function(data)
     if inRangeCityhall then
-        TriggerServerEvent('qb-cityhall:server:ApplyJob', data.job, Config.Cityhalls[closestCityhall].coords)
+        TriggerServerEvent('qb-cityhall:server:ApplyJob', data.job)
     else
         QBCore.Functions.Notify(Lang:t('error.not_in_range'), 'error')
     end
